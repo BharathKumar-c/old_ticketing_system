@@ -1,0 +1,245 @@
+import React, { Component } from 'react';
+import { Card, CardBody, CardHeader, Input,Button } from 'reactstrap';
+import { stores } from '../../stores/Stores';
+import axios from 'axios';
+import {Form} from 'antd';
+import 'antd/dist/antd.css';
+import { message } from 'antd';
+const FormItem = Form.Item; 
+
+class JobOrder_New extends Component {
+  constructor(props) {
+    super(props); 
+    this.history = props.history;
+    this.Dept=[];
+    this.SubDept=[];
+    this.EmpName=[];
+    this.Complaint=[];
+    this.state = {
+      dept:"",deptError:null,
+      subDept:"",subDeptError:null,
+      complaint:"",complaintError:null,
+      TechnicianDescError:null,AllottedByError:null,ComplaintStatusError:null,PendingReasonError:null,ETCError:null,CancelError:null
+    }
+  }
+
+  componentDidMount() {
+    if ((localStorage.getItem("Username") === undefined)||(localStorage.getItem("Username") === null)) {
+      this.navigateRoute('/login');
+      window.location.reload();
+    }
+    else {
+      axios.post("RIMCHallBooking/JobOrder/GetTechnicianDetails",{"Dept":localStorage.getItem("Dept")})
+      .then(res => {
+        console.log(res.data);
+        const EmpName = res.data;
+        this.EmpName=EmpName;
+        this.setState({EmpName});
+    });
+    axios.post("RIMCHallBooking/JobOrder/GetParticularComplaintDetails",{"ID":localStorage.getItem("OrderNo")})
+    .then(res => {
+      console.log(res.data[0]);
+      this.props.form.setFieldsValue(res.data[0]);
+  });
+    }
+  }
+
+  handleChange(name,e) {
+    stores.JobOrder[e.target.id] = e.target.value;
+    this.setState({ [name]: e.target.value });
+    console.log(stores.JobOrder);
+  }
+
+  navigateRoute = (url) => {
+    this.history.push(url);
+    };
+
+
+    handleSubmit = (e) => {
+      e.preventDefault();
+      this.props.form.validateFields((err, fieldsValue) => {
+        if (!err) {
+          console.log(fieldsValue);
+          axios.post("RIMCHallBooking/JobOrder/UpdateComplaintDetails",
+          {
+          "OrderNo":fieldsValue.OrderNo,"OrderDate":fieldsValue.OrderDate,"AcknowledgeBy":localStorage.getItem('Username'),
+          "WorkStatus":fieldsValue.workstatus,"AllottedBy":fieldsValue.AllottedBy,
+          "ComplaintStatus":fieldsValue.ComplaintStatus,"CompletedBy":localStorage.getItem('Username'),"PendingBy":localStorage.getItem('Username'),"Status":"New",
+          "ClosedBy":localStorage.getItem('Username'),"CanceledBy":localStorage.getItem('Username'),
+          "CanceledReason":stores.JobOrder.cancel
+        })
+          .then(res => {
+            console.log(res.data);
+              if(res.data.ReturnStatus===2)
+              {
+                message.success(res.data.ReturnMessage);
+                console.log('DeptMobileNo',res.data.DeptMobileNo);
+                if ((res.data.DeptMobileNo!=='')||(res.data.DeptMobileNo!==undefined))
+                {
+                  this.message="Your Complaint has been closed.";
+                  this.phoneno=res.data.DeptMobileNo;
+                  axios.get("https://alerts.qikberry.com/api/v2/sms/send?access_token=f61f0a429797f88328690649ed72cfb3&message="+this.message+"&sender=RELAIN&to="+this.phoneno+"&service=T&entity_id=1201159098481286972&template_id=1207160992913322781")
+                  .then(res => {
+                  console.log(res);
+                  });
+                }
+                stores.JobOrder={};
+                this.navigateRoute('/joborder');   
+              }
+          });
+      }
+    });
+    }
+
+  render() {
+    const { getFieldDecorator } = this.props.form;
+    message.config({
+      top: 75,
+      duration: 3,
+      maxCount: 3,
+    });
+    return (
+      <div className="animated fadeIn">
+        <Card>
+          <CardHeader>
+            <i className="fa fa-file-text-o"></i> Job Order Updatation
+          </CardHeader>
+          <CardBody>
+
+          <Form onSubmit={this.handleSubmit} >
+          <div className="row">
+          <div className="col-2" style={{textAlign: "right"}}>
+          <label>Order No:</label>
+          </div>
+          <div className="col-3">
+          <FormItem>
+          {getFieldDecorator('OrderNo', {rules: [{ required: true, message: 'OrderNo Required!' }],})(
+            <Input  type="text" placeholder="orderNo" style={{height:"100%"}} readOnly/>
+          )}
+          </FormItem>
+          </div>
+          <div className="col-2" style={{textAlign: "right"}}>
+          <label>Order Date:</label>
+                                
+          </div>
+          <div className="col-3">
+          <FormItem>
+          {getFieldDecorator('OrderDate', {rules: [{ required: true, message: 'Order Date Required!' }],})(
+            <Input type="text" readOnly/>
+          )}
+          </FormItem>
+          
+          </div>
+          </div>
+
+          <div className="row" style={{marginTop:"20px"}}>
+          <div className="col-2" style={{textAlign: "right"}}>
+          <label>Department:</label>
+          </div>
+          <div className="col-3">
+          <FormItem>
+          {getFieldDecorator('Dept', {rules: [{ required: true, message: 'Department Required!' }],})(
+            <Input type="text" readOnly/>
+          )}
+          </FormItem>
+          </div>
+          {/* <div className="col-2" style={{textAlign: "right"}}>
+          <label>Sub Department:</label>
+                                
+          </div> */}
+          <div className="col-3">
+          {/* <FormItem>
+          {getFieldDecorator('SubDept', {rules: [{ required: true, message: 'Sub Department Required!' }],})(
+            <Input type="text" readOnly/>
+          )}
+          </FormItem> */}
+          </div>
+          </div>
+          <div className="row" style={{marginTop:"20px"}}>
+          <div className="col-2" style={{textAlign: "right"}}>
+          <label>User Complaints:</label>
+          </div>
+          <div className="col-8">
+          <FormItem>
+          {getFieldDecorator('Complaint', {rules: [{ required: true, message: 'Complaint Required!' }],})(
+           <Input type="textarea" name="complaint" id="complaint" rows="2" value={stores.JobOrder.complaint} readOnly/>
+          )}
+          </FormItem>
+          </div>
+          <div className="col-2" style={{textAlign: "right"}}>
+          </div>
+          </div>
+
+          <div className="row" style={{marginTop:"20px"}}>
+          <div className="col-2" style={{textAlign: "right"}}>
+          <label>Technician Description:</label>
+          </div>
+          <div className="col-8">
+          <FormItem>
+          {getFieldDecorator('workstatus', {rules: [{ required: true, message: 'Complaint Status Description Required!' }],})(
+            <Input type="textarea" name="workstatus" id="workstatus" rows="2" placeholder="Complaint Status Description Details..." onChange={(e) => this.handleChange("workstatus",e)} value={stores.JobOrder.workstatus}/>
+          )}
+          </FormItem>          
+          </div>
+          <div className="col-2" style={{textAlign: "right"}}>
+          </div>
+          </div>
+
+          <div className="row" style={{marginTop:"20px"}}>
+          
+         
+          <div className="col-2" style={{textAlign: "right"}}>
+          <label>Allotted By:</label>
+          </div>
+          <div className="col-3">
+          <FormItem>
+          {getFieldDecorator('AllottedBy', {rules: [{ required: true, message: 'Complaint Status Description Required!' }],})(
+            <select className="form-control" name="AllottedBy" id="AllottedBy" onChange={(e) => this.handleChange("AllottedBy",e)} value={stores.JobOrder.AllottedBy}>
+            <option value=''> Select Allotted Person</option>
+            {this.EmpName.map(data =>  
+            <option key={data.EmpName} value={data.EmpName}>{data.EmpName}</option>  
+            )}
+          </select>
+          )}
+          </FormItem>
+          </div>
+
+          <div className="col-2" style={{textAlign: "right"}}>
+          <label>Complaint Status:</label>
+          </div>
+          <div className="col-3">
+            <FormItem>
+            {getFieldDecorator('ComplaintStatus', {rules: [{ required: true, message: 'Complaint Status Required!' }],})(
+              <select className="form-control" name="complaintstatus" id="complaintstatus" onChange={(e) => this.handleChange("complaintstatus",e)} value={stores.JobOrder.complaintstatus}>
+              <option value=''> Select Complaint Status</option>
+              <option value='Acknowledged'>Acknowledged</option>
+            </select>
+            )}
+            </FormItem>          
+          </div>
+          </div>
+          <div className="row" style={{marginTop:"20px"}}>         
+          </div>
+         
+
+          <div className="row" style={{marginTop:"20px"}}>
+          <div className="col-4" style={{textAlign: "right"}}>
+          </div>
+          <div className="col-4">
+          <center>
+          <Button color="primary" className="px-4" style={{marginRight:"20px",backgroundColor:"rgb(8, 141, 165)"}}>Update</Button>
+          </center>
+          </div>
+          <div className="col-4" style={{textAlign: "right"}}>
+          </div>
+          </div>
+          </Form>
+
+          </CardBody>
+        </Card>
+      </div>
+    );
+  }
+}
+
+export default JobOrder_New=Form.create()(JobOrder_New);

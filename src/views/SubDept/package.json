@@ -1,0 +1,6 @@
+{
+  "name": "Sub Department",
+  "version": "0.0.0",
+  "private": true,
+  "main": "./SubDept.js"
+}
